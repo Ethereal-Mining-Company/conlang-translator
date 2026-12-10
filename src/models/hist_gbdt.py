@@ -1,13 +1,12 @@
 import json
 import os
 import re
-import resource
 import signal
-import sys
 import threading
 import time
 import joblib
 import numpy as np
+import psutil
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.feature_extraction import FeatureHasher
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
@@ -43,9 +42,9 @@ class _ProgressBar:
 
 
 def _get_rss_gb() -> float:
-    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    divisor = (1024 ** 3) if sys.platform == "darwin" else (1024 ** 2)
-    return rss / divisor
+    process = psutil.Process(os.getpid())
+    rss_bytes = process.memory_info().rss
+    return rss_bytes / (1024 ** 3)
 
 
 class _MemoryWatchdog:

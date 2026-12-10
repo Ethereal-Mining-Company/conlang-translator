@@ -105,3 +105,6 @@ run_5bdf7923,hist_gbdt,HGB_MaxSafe4096,1,225,,0.9362573564498171,426.06
 run_5bdf7923,hist_gbdt,HGB_MaxSafe4096,1,250,,0.9363766502306347,416.28
 run_5bdf7923,hist_gbdt,HGB_MaxSafe4096,1,275,,0.9372117066963576,424.36
 run_5bdf7923,hist_gbdt,HGB_MaxSafe4096,1,300,,0.9374502942579926,422.13
+run_4e421ea4,random_forest,RF_Baseline,1,1,,0.701725783362494,37.39
+run_55f7deac,random_forest,RF_Baseline,1,1,,0.4289009066327342,10.86
+run_2c08ee53,random_forest,RF_Baseline,1,1,,0.4289009066327342,10.1

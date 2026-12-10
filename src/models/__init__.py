@@ -11,9 +11,14 @@ from src.utils import export_ud_lemmas, load_config, resolve_path, set_seed
 MODEL_REGISTRY = {}
 for _, module_name, _ in pkgutil.iter_modules([str(Path(__file__).parent)]):
     if not module_name.startswith("_") and module_name != "base":
-        mod = importlib.import_module(f"src.models.{module_name}")
-        if hasattr(mod, "train_and_evaluate") and hasattr(mod, "load_predictor"):
-            MODEL_REGISTRY[module_name] = mod
+        try:
+            mod = importlib.import_module(f"src.models.{module_name}")
+            if hasattr(mod, "train_and_evaluate") and hasattr(mod, "load_predictor"):
+                MODEL_REGISTRY[module_name] = mod
+        except ModuleNotFoundError as e:
+            print(f"Skipping model '{module_name}' due to missing library: {e}")
+        except FileNotFoundError:
+            print(f"Skipping model '{module_name}' due to missing weights file.")
 
 
 def expand_param_grid(grid: dict) -> list[dict]:
@@ -36,15 +41,18 @@ def diagnose_all_models(text: str, cfg: dict | None = None) -> dict:
     for key, mod in sorted(MODEL_REGISTRY.items()):
         if not cfg["models"].get(key, {}).get("enabled", True):
             continue
-        t0 = time.perf_counter()
-        predictor = mod.load_predictor(cfg)
-        tokens = predictor(text)
-        ms = round((time.perf_counter() - t0) * 1000.0, 2)
-        results[key] = {
-            "display_name": cfg["models"][key]["display_name"],
-            "latency_ms": ms,
-            "tokens": tokens,
-        }
+        try:
+            t0 = time.perf_counter()
+            predictor = mod.load_predictor(cfg)
+            tokens = predictor(text)
+            ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            results[key] = {
+                "display_name": cfg["models"][key]["display_name"],
+                "latency_ms": ms,
+                "tokens": tokens,
+            }
+        except FileNotFoundError:
+            continue
     return results
 
 
@@ -69,7 +77,7 @@ def run_experiments(
     )
     export_ud_lemmas(train_s, cfg["paths"]["lemmas_file"])
 
-    target_models = models if models is not None else sorted(MODEL_REGISTRY.keys())
+    target_models = models if models is not None else [k for k, v in MODEL_REGISTRY.items() if cfg["models"].get(k, {}).get("enabled", True)]
     all_metrics = {}
     metrics_path = resolve_path(cfg["paths"]["artifacts_prod"]) / cfg["runtime"]["metrics_file"]
     if metrics_path.exists():
@@ -118,7 +126,30 @@ def run_experiments(
 
 
 def run_all_training(config_path: str | None = None) -> dict:
-    return run_experiments(config_path=config_path)
+    cfg = load_config(config_path)
+    
+    missing_models = []
+    config_models = list(cfg.get("models", {}).keys())
+    
+    for key in sorted(config_models):
+        if not cfg["models"].get(key, {}).get("enabled", True):
+            continue
+            
+        artifact_name = cfg["models"][key].get("artifact_name", "")
+        artifact_path = Path(cfg["paths"]["artifacts_prod"]) / artifact_name
+        
+        if not artifact_path.exists():
+            if key in MODEL_REGISTRY:
+                missing_models.append(key)
+            else:
+                print(f"Skipping training setup for '{key}'; it failed environment registration.")
+            
+    if missing_models:
+        print(f"Found missing model weights: {missing_models}. Training missing profiles only...")
+        return run_experiments(models=missing_models, config_path=config_path)
+    else:
+        print("All model weights detected locally! Running full default training suite...")
+        return run_experiments(config_path=config_path)
 
 
 if __name__ == "__main__":
