@@ -5,13 +5,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir torch==2.15.0 --index-url https://pytorch.org
-
 COPY requirements.txt .
-RUN grep -v "^torch==" requirements.txt > req_no_torch.txt && \
-    pip install --no-cache-dir -r req_no_torch.txt && \
-    rm req_no_torch.txt
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
 
 COPY config.yaml app.py ./
 COPY src/ ./src/
